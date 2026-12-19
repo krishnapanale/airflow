@@ -48,3 +48,14 @@ def test_example_dag_file_loads(name):
     human_steps = {"analyst_input", "review_report"}
     expected = human_steps if AIRFLOW_V_3_1_PLUS else set()
     assert human_steps & set(dagbag.dags[f"{name}_analysis"].task_ids) == expected
+
+
+def test_example_a2a():
+    with conf_vars({("core", "load_examples"): "False"}):
+        dagbag = DagBag(dag_folder=str(EXAMPLE_DAGS_DIR / "example_a2a.py"))
+    assert dagbag.import_errors == {}
+    report = dagbag.dags["example_a2a"].get_task("request_report")
+    assert report.downstream_task_ids == {"count_artifacts"}
+    count = dagbag.dags["example_a2a"].get_task("count_artifacts").python_callable
+    assert count({"artifacts": [{"parts": [{"text": "report"}]}]}) == 1
+    assert count({"parts": [{"text": "reply"}]}) == 0
